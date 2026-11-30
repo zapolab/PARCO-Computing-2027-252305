@@ -1,0 +1,37 @@
+// Written for ROOTLESS PODMAN (see README). With Docker, delete the first two runArgs.
+{
+  "name": "triangle-counting",
+  "build": { "dockerfile": "Dockerfile" },
+
+  "runArgs": [
+    // map your host user to the container user `vscode` (uid 1000)
+    "--userns=keep-id:uid=1000,gid=1000",
+    // SELinux (Fedora) would otherwise deny access to the bind-mounted workspace
+    "--security-opt=label=disable",
+    // perf
+    "--cap-add=SYS_ADMIN",
+    "--cap-add=PERFMON",
+    "--security-opt=seccomp=unconfined"
+  ],
+
+  "remoteUser": "vscode",
+  "containerUser": "vscode",
+  "updateRemoteUserUID": false,
+  "postCreateCommand": "gcc --version | head -n1",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.cpptools",
+        "ms-vscode.makefile-tools"
+      ],
+      "settings": {
+        "C_Cpp.default.compilerPath": "/usr/bin/gcc",
+        "C_Cpp.default.cStandard": "gnu23",
+        "C_Cpp.default.compilerArgs": ["-fopenmp"],
+        "C_Cpp.default.includePath": ["${workspaceFolder}/include"],
+        "files.associations": { "*.h": "c" }
+      }
+    }
+  }
+}

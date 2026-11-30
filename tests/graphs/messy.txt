@@ -1,0 +1,11 @@
+# Directed graph (messy test)
+# FromNodeId	ToNodeId
+10	20
+20	10
+20	30
+
+30	10
+10	10
+30	30
+20	30
+1000000	10

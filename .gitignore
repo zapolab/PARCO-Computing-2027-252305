@@ -1,0 +1,9 @@
+build/
+bin/
+
+data/*
+
+results/profiling/
+perf.data*
+cachegrind.out*
+callgrind.out*

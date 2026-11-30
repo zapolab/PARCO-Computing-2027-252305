@@ -1,0 +1,6 @@
+# <graph file in tests/graphs>  <expected number of triangles>
+triangle.txt       1
+k4.txt             4
+small.txt  3
+path.txt           0
+messy.txt          1
