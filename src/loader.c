@@ -18,7 +18,7 @@ static void *alloc_array(size_t count, size_t elem_size)
 {
     if (count > SIZE_MAX / elem_size)
         return nullptr;
-    return malloc((count > 0 ? count : 1) * elem_size);
+    return malloc(count * elem_size);
 }
 
 /* Compare two `vertex_t` structures */
@@ -202,19 +202,31 @@ int load_graph(const char *path, csr_graph_t *out)
     text = nullptr;
     const size_t m = el.count;
 
+    /* Reject graph without edges */
+    bool found_edge = false;
+    for (size_t i = 0; i < m && !found_edge; i++)
+        if (el.u[i] != el.v[i])
+        {
+            found_edge = true;
+        }
+    if (!found_edge)
+    {
+        fprintf(stderr, "%s: no edges (empty file or only self-loops)\n", path);
+        goto done;
+    }
+
     /* Parse sparse label nodes to dense [0, n-1] ids nodes */
     ids = alloc_array(2 * m, sizeof *ids);
     if (ids == nullptr)
         goto oom;
-    if (m > 0)
-    {
-        memcpy(ids, el.u, m * sizeof *ids);
-        memcpy(ids + m, el.v, m * sizeof *ids);
-        qsort(ids, 2 * m, sizeof *ids, cmp_vertex);
-        for (size_t i = 0; i < 2 * m; i++)
-            if (n == 0 || ids[i] != ids[n - 1])
-                ids[n++] = ids[i];
-    }
+
+    memcpy(ids, el.u, m * sizeof *ids);
+    memcpy(ids + m, el.v, m * sizeof *ids);
+    qsort(ids, 2 * m, sizeof *ids, cmp_vertex);
+    for (size_t i = 0; i < 2 * m; i++)
+        if (n == 0 || ids[i] != ids[n - 1])
+            ids[n++] = ids[i];
+
     if (n > UINT32_MAX)
         goto oom;
     for (size_t i = 0; i < m; i++)
@@ -244,8 +256,8 @@ int load_graph(const char *path, csr_graph_t *out)
     cursor = alloc_array(n, sizeof *cursor);
     if (col_idx == nullptr || cursor == nullptr)
         goto oom;
-    if (n > 0)
-        memcpy(cursor, row_ptr, n * sizeof *cursor);
+
+    memcpy(cursor, row_ptr, n * sizeof *cursor);
     for (size_t i = 0; i < m; i++)
     {
         // Skip self-loops
@@ -273,7 +285,7 @@ int load_graph(const char *path, csr_graph_t *out)
     }
 
     /* Save memory and pass ownership */
-    vertex_t *shrunk = realloc(col_idx, (written > 0 ? written : 1) * sizeof *col_idx);
+    vertex_t *shrunk = realloc(col_idx, written * sizeof *col_idx);
     if (shrunk != nullptr)
         col_idx = shrunk;
 

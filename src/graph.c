@@ -7,7 +7,7 @@ int graph_orient_by_id(const csr_graph_t *g, csr_graph_t *out)
     *out = (csr_graph_t){};
 
     edge_t *row_ptr = calloc((size_t)g->n + 1, sizeof *row_ptr);
-    vertex_t *col_idx = malloc((g->nnz / 2 > 0 ? g->nnz / 2 : 1) * sizeof *col_idx);
+    vertex_t *col_idx = malloc(g->nnz / 2 * sizeof *col_idx);
     if (row_ptr == nullptr || col_idx == nullptr)
     {
         free(row_ptr);
