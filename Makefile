@@ -43,6 +43,7 @@ DEPS      := $(OBJS:.o=.d)
 # ---------------------------------------------------------- run parameters
 GRAPH          ?= data/ca-AstroPh.txt
 MEMCHECK_GRAPH ?= tests/graphs/small.txt
+VARIANT        ?= 0
 THREADS        ?= 1
 PROF_DIR       := results/profiling
 PERF_REPS      ?= 5
@@ -78,30 +79,29 @@ test: release ## Check triangle counts on the tiny graphs in tests/graphs
 # ---------------------------------------------------------------- profiling
 # NOTE: perf/valgrind measure the whole process, i.e. loading + counting.
 
-perf-stat: release | $(PROF_DIR) ## perf stat: HW counters, PERF_REPS runs (GRAPH=..., THREADS=...)
-	OMP_NUM_THREADS=$(THREADS) perf stat -r $(PERF_REPS) -e $(PERF_EVENTS) $(BIN) $(GRAPH)
+perf-stat: release | $(PROF_DIR) ## perf stat: HW counters (VARIANT=0|1, GRAPH=..., THREADS=...)
+	OMP_NUM_THREADS=$(THREADS) perf stat -r $(PERF_REPS) -e $(PERF_EVENTS) $(BIN) $(VARIANT) $(GRAPH)
 
 perf-record: release | $(PROF_DIR) ## perf record -g -> results/profiling/perf.data
-	OMP_NUM_THREADS=$(THREADS) perf record -g -o $(PROF_DIR)/perf.data $(BIN) $(GRAPH)
+	OMP_NUM_THREADS=$(THREADS) perf record -g -o $(PROF_DIR)/perf.data $(BIN) $(VARIANT) $(GRAPH)
 
 perf-report: ## Browse results/profiling/perf.data
 	perf report -i $(PROF_DIR)/perf.data
 
-memcheck: debug ## valgrind memcheck on a tiny graph (MEMCHECK_GRAPH=...)
-	OMP_NUM_THREADS=1 valgrind --leak-check=full --show-leak-kinds=all --error-exitcode=1 \
-	    bin/debug/tc $(MEMCHECK_GRAPH)
+memcheck: debug ## valgrind memcheck on a tiny graph, both variants (MEMCHECK_GRAPH=...)
+	for v in 0 1; do \
+		OMP_NUM_THREADS=1 valgrind --leak-check=full --show-leak-kinds=all --error-exitcode=1 \
+			bin/debug/tc $$v $(MEMCHECK_GRAPH) || exit 1; \
+	done
 
 cachegrind: release | $(PROF_DIR) ## cachegrind cache simulation (slow: use a small GRAPH)
 	OMP_NUM_THREADS=1 valgrind --tool=cachegrind --cache-sim=yes \
-	    --cachegrind-out-file=$(PROF_DIR)/cachegrind.out $(BIN) $(GRAPH)
+		--cachegrind-out-file=$(PROF_DIR)/cachegrind.out $(BIN) $(VARIANT) $(GRAPH)
 
 cachegrind-report: ## Annotate results/profiling/cachegrind.out per function
 	cg_annotate $(PROF_DIR)/cachegrind.out
 
 # --------------------------------------------------------------------- misc
-print-flags: ## Print compiler + flags (recorded by scripts/run_bench.sh)
-	@echo "$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $(LDLIBS)"
-
 clean: ## Remove build/ and bin/
 	rm -rf build bin
 
