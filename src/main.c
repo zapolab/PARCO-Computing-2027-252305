@@ -12,11 +12,11 @@ int main(int argc, char *argv[])
 {
     if (argc != 3)
     {
-        fprintf(stderr, "usage: %s <edge_list.txt> <0=seq|1=omp>\n", argv[0]);
+        fprintf(stderr, "usage: %s <0=seq|1=omp> <edge_list.txt>\n", argv[0]);
         return EXIT_FAILURE;
     }
-    const char *path = argv[1];
-    const int parallel = atoi(argv[2]);
+    const int parallel = atoi(argv[1]);
+    const char *path = argv[2];
 
     csr_graph_t g = {};
 

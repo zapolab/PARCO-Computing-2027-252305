@@ -21,13 +21,13 @@ printf "# cpu=%s\n" "$(lscpu | sed -n 's/^Model name: *//p')"
 
 for g in "${graphs[@]}"; do
     # 1 warm-up run
-    "$BIN" "$g" "$variant" > /dev/null
+    "$BIN" "$variant" "$g" > /dev/null
     
     # REPS measured runs
     for ((r = 1; r <= REPS; r++)); do
         printf "bind=%s places=%s sched_req=%s threads_req=%s rep=%s " \
             "${OMP_PROC_BIND:--}" "${OMP_PLACES:--}" \
             "${OMP_SCHEDULE:--}" "${OMP_NUM_THREADS:--}" "$r"
-        "$BIN" "$g" "$variant"
+        "$BIN" "$variant" "$g"
     done
 done
