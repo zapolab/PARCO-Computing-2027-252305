@@ -1,60 +1,33 @@
 #!/bin/bash
-# Strong-scaling sweep: graphs x binding x threads x repetitions.
-# Run from the repository root:  bash scripts/run_bench.sh
-# Output: results/run_<timestamp>/{meta.txt, samples.txt}  (raw samples, one line per run)
-#
-# Environment variables:
-#   BIN      binary to run               (default bin/release/tc)
-#   GRAPHS   space-separated graph files (default data/*.txt)
-#   THREADS  thread counts               (default "1 2 4 8")
-#   BINDS    OMP_PROC_BIND values        (default "close spread")
-#   REPS     runs per configuration      (default 5)
-#   OUT_DIR  output directory
+# Usage: [OMP_NUM_THREADS=.. OMP_SCHEDULE=.. OMP_PROC_BIND=.. OMP_PLACES=..] \
+#       scripts/run_bench.sh <0=seq|1=omp> [graph ...]      (default graphs: data/*.txt)
+# Env: BIN (default bin/release/tc), REPS (default 5).
+# Per graph: 1 warm-up run (discarded) + REPS measured runs.
 set -euo pipefail
 
 BIN=${BIN:-bin/release/tc}
-GRAPHS=${GRAPHS:-$(ls data/*.txt 2>/dev/null || true)}
-THREADS=${THREADS:-"1 2 4 8"}
-BINDS=${BINDS:-"close spread"}
 REPS=${REPS:-5}
-OUT_DIR=${OUT_DIR:-results/run_$(date +%Y%m%d_%H%M%S)}
+variant=${1:?usage: $0 <0=seq|1=omp> [graph ...]}
+shift
+graphs=("$@")
+[[ ${#graphs[@]} -gt 0 ]] || graphs=(data/*.txt)
 
-[[ -x "$BIN" ]]     || { echo "binary '$BIN' not found: run 'make' first" >&2; exit 1; }
-[[ -n "$GRAPHS" ]]  || { echo "no graphs in data/" >&2; exit 1; }
+[[ -x "$BIN" ]] || { echo "binary '$BIN' not found: run 'make' first" >&2; exit 1; }
 
-mkdir -p "$OUT_DIR"
+commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+printf "# date=%s host=%s commit=%s compiler=%s\n" \
+    "$(date -Is)" "$(hostname)" "$commit" "$(gcc --version | head -n1)"
+printf "# cpu=%s\n" "$(lscpu | sed -n 's/^Model name: *//p')"
 
-# ---- everything needed to reproduce the run
-commit=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
-[[ -n "$(git status --porcelain 2>/dev/null)" ]] && commit+=" (uncommitted changes!)"
-{
-    echo "date:     $(date -Is)"
-    echo "host:     $(hostname)"
-    echo "commit:   $commit"
-    echo "compiler: $(gcc --version | head -n1)"
-    echo "build:    $(make -s print-flags)"
-    echo "graphs:   $GRAPHS"
-    echo "threads:  $THREADS"
-    echo "binds:    $BINDS"
-    echo "reps:     $REPS"
-    echo "OMP_PLACES=cores"
-    lscpu | grep -E "Model name|Socket|Core|NUMA node\(s\)" || true
-} > "$OUT_DIR/meta.txt"
-
-export OMP_PLACES=cores
-
-for g in $GRAPHS; do
-    OMP_NUM_THREADS=1 "$BIN" "$g" > /dev/null          
+for g in "${graphs[@]}"; do
+    # 1 warm-up run
+    "$BIN" "$g" "$variant" > /dev/null
     
-    # warm-up (file cache)
-    for b in $BINDS; do
-        for t in $THREADS; do
-            for ((r = 1; r <= REPS; r++)); do
-                printf "bind=%s threads_req=%s rep=%s " "$b" "$t" "$r"
-                OMP_PROC_BIND=$b OMP_NUM_THREADS=$t "$BIN" "$g"
-            done
-        done
+    # REPS measured runs
+    for ((r = 1; r <= REPS; r++)); do
+        printf "bind=%s places=%s sched_req=%s threads_req=%s rep=%s " \
+            "${OMP_PROC_BIND:--}" "${OMP_PLACES:--}" \
+            "${OMP_SCHEDULE:--}" "${OMP_NUM_THREADS:--}" "$r"
+        "$BIN" "$g" "$variant"
     done
-done | tee "$OUT_DIR/samples.txt"
-
-echo "saved in $OUT_DIR" >&2
+done
