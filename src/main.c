@@ -5,16 +5,18 @@
 
 #include "graph.h"
 #include "loader.h"
+#include "tc_omp.h"
 #include "tc_seq.h"
 
 int main(int argc, char *argv[])
 {
-    if (argc != 2)
+    if (argc != 3)
     {
-        fprintf(stderr, "usage: %s <edge_list.txt>\n", argv[0]);
+        fprintf(stderr, "usage: %s <edge_list.txt> <0=seq|1=omp>\n", argv[0]);
         return EXIT_FAILURE;
     }
     const char *path = argv[1];
+    const int parallel = atoi(argv[2]);
 
     csr_graph_t g = {};
 
@@ -38,15 +40,16 @@ int main(int argc, char *argv[])
     }
     double t_orient = omp_get_wtime() - t0;
 
-    /* Sequential counting */
+    /* Counting */
     t0 = omp_get_wtime();
-    uint64_t triangles = tc_seq(&dag);
-    double t_seq = omp_get_wtime() - t0;
+    uint64_t triangles = parallel ? tc_omp(&dag) : tc_seq(&dag);
+    double t_count = omp_get_wtime() - t0;
 
     /* Result and exit */
-    printf("graph=%s n=%" PRIu32 " nnz=%" PRIu64 " threads=%d triangles=%" PRIu64
+    printf("graph=%s variant=%d n=%" PRIu32 " nnz=%" PRIu64 " threads=%d triangles=%" PRIu64
            " load_s=%.6f orient_s=%.6f count_s=%.6f\n",
-           path, g.n, g.nnz, omp_get_max_threads(), triangles, t_load, t_orient, t_seq);
+           path, parallel, g.n, g.nnz, parallel ? omp_get_max_threads() : 1,
+           triangles, t_load, t_orient, t_count);
 
     graph_free(&dag);
     graph_free(&g);
