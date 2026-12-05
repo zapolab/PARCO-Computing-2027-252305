@@ -3,9 +3,10 @@
 uint64_t tc_omp(const csr_graph_t *g)
 {
     uint64_t triangles = 0;
+    vertex_t n = g->n;
 
 #pragma omp parallel for default(none) shared(g, n) schedule(runtime) reduction(+ : triangles)
-    for (vertex_t u = 0; u < g->n; u++)
+    for (vertex_t u = 0; u < n; u++)
     {
         const vertex_t *const u_end = g->col_idx + g->row_ptr[u + 1];
 
