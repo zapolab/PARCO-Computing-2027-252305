@@ -40,12 +40,13 @@ Put graph files in `data/` as plain text.
 ## Run
 
 ```bash
-./bin/release/tc data/ca-AstroPh.txt
-OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close ./bin/release/tc data/ca-AstroPh.txt
+./bin/release/tc 0 0 data/ca-AstroPh.txt
+OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close ./bin/release/tc 1 1 data/ca-AstroPh.txt
 ```
 
-The program prints one `key=value` line (graph, n, nnz, threads, triangles,
-load_s, count_s).
+Arguments are `<0=seq|1=omp> <0=id|1=degree> <edge_list.txt>`. The program prints
+one `key=value` line with `graph`, `variant`, `orient`, `n`, `nnz`, `threads`,
+`triangles`, `load_s`, `orient_s`, and `count_s`.
 
 ## Test
 
@@ -58,7 +59,7 @@ make test        # triangle counts on the tiny graphs in tests/graphs
 ```bash
 make perf-stat GRAPH=data/ca-AstroPh.txt THREADS=4
 make perf-record GRAPH=data/ca-AstroPh.txt && make perf-report
-make memcheck                    # valgrind memcheck on a tiny graph
+make memcheck                    # valgrind memcheck on a tiny graph (ORIENT=0|1)
 make cachegrind GRAPH=tests/graphs/small.txt && make cachegrind-report
 ```
 
@@ -68,25 +69,38 @@ Output goes to `results/profiling/`.
 
 ```bash
 # on the cluster, from the repository root
-module load GCC/13.2.0
-qsub scripts/job.pbs
+qsub scripts/tc_seq_id.pbs
+qsub scripts/tc_seq_degree.pbs
+qsub scripts/tc_omp_id.pbs
+qsub scripts/tc_omp_degree.pbs
 qstat -u $USER
 ```
 
-The job rebuilds the code, then runs `scripts/run_bench.sh`
-(graphs x thread counts x `close`/`spread` binding x 5 runs).
-Raw samples and run metadata (git commit, compiler, flags, CPU) are saved in
-`results/run_<timestamp>/`. The same script works locally: `bash scripts/run_bench.sh`.
+Each job loads GCC 13.2.0 and rebuilds the release binary. The sequential jobs
+run one orientation; the OpenMP jobs sweep 1, 2, 4, 8, and 16 threads. All jobs
+benchmark every `data/*.txt` graph, with one warm-up and five measured runs per
+graph. OpenMP defaults to `OMP_PLACES=cores`, `OMP_PROC_BIND=close`, and
+`OMP_SCHEDULE=dynamic,64`.
+
+PBS output is written to `results/tc_seq.out` or `results/tc_omp.out`. The
+benchmark script prints run metadata and samples there; it does not create
+timestamped result directories. To run it locally, build first and pass the
+variant and orientation (optional graph paths default to `data/*.txt`):
+
+```bash
+OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close \
+    scripts/run_bench.sh 1 1 data/ca-AstroPh.txt
+```
 
 ## Layout
 
 ```
-include/      graph.h  loader.h  tc_seq.h
-src/          main.c   loader.c  tc_seq.c  graph.c
-scripts/      run_bench.sh  job.pbs
+include/      graph.h  loader.h  utility.h  tc_seq.h  tc_omp.h
+src/          main.c   loader.c  utility.c  tc_seq.c  tc_omp.c  graph.c
+scripts/      run_bench.sh  tc_{seq,omp}_{id,degree}.pbs
 tests/        graphs/  expected.txt  run_tests.sh
 data/         datasets
-results/      raw timing samples
+results/      profiling data and PBS output
 .devcontainer/
 ```
 
