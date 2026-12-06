@@ -92,7 +92,7 @@ perf-report: ## Browse results/profiling/perf.data
 memcheck: debug ## valgrind memcheck on a tiny graph, both variants (MEMCHECK_GRAPH=...)
 	for v in 0 1; do \
 		OMP_NUM_THREADS=1 valgrind --leak-check=full --show-leak-kinds=all --error-exitcode=1 \
-			bin/debug/tc $$v $(MEMCHECK_GRAPH) || exit 1; \
+			bin/debug/tc $$v $(ORIENT) $(MEMCHECK_GRAPH) || exit 1; \
 	done
 
 cachegrind: release | $(PROF_DIR) ## cachegrind cache simulation (slow: use a small GRAPH)
