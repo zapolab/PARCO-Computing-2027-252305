@@ -1,6 +1,6 @@
 #!/bin/bash
-# Sequential TC.
-# Submit from the REPOSITORY ROOT:   qsub scripts/tc_seq.pbs
+# Sequential TC with ID orientation.
+# Submit from the REPOSITORY ROOT:   qsub scripts/tc_seq_id.pbs
 # Check with:                        qstat -u $USER
 # Output:                            results/tc_seq.out
 

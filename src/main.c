@@ -21,7 +21,7 @@ int main(int argc, char *argv[])
 
     csr_graph_t g = {};
 
-    /* Load and preprocess graph */
+    /* Load graph */
     double t0 = omp_get_wtime();
     if (load_graph(path, &g) != 0)
     {

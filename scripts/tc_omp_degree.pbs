@@ -1,6 +1,6 @@
 #!/bin/bash
-# Parallel TC.
-# Submit from the REPOSITORY ROOT:   qsub scripts/tc_omp.pbs
+# Parallel TC with degree orientation.
+# Submit from the REPOSITORY ROOT:   qsub scripts/tc_omp_degree.pbs
 # Check with:                        qstat -u $USER
 # Output:                            results/tc_omp.out
 
