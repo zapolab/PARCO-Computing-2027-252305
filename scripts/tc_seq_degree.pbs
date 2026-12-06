@@ -2,9 +2,9 @@
 # Sequential TC with degree orientation.
 # Submit from the REPOSITORY ROOT:   qsub scripts/tc_seq_degree.pbs
 # Check with:                        qstat -u $USER
-# Output:                            results/tc_seq.out
+# Output:                            results/tc_seq_degree.out
 
-#PBS -o ./results/tc_seq.out
+#PBS -o ./results/tc_seq_degree.out
 #PBS -j oe
 #PBS -q shortCPUQ
 #PBS -l walltime=0:10:00

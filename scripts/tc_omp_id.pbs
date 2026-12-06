@@ -2,9 +2,9 @@
 # Parallel TC with ID orientation.
 # Submit from the REPOSITORY ROOT:   qsub scripts/tc_omp_id.pbs
 # Check with:                        qstat -u $USER
-# Output:                            results/tc_omp.out
+# Output:                            results/tc_omp_id.out
 
-#PBS -o ./results/tc_omp.out
+#PBS -o ./results/tc_omp_id.out
 #PBS -j oe
 #PBS -q shortCPUQ
 #PBS -l walltime=0:10:00
