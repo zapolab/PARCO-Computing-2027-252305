@@ -1,15 +1,18 @@
 #!/bin/bash
 # Usage: [OMP_NUM_THREADS=.. OMP_SCHEDULE=.. OMP_PROC_BIND=.. OMP_PLACES=..] \
 #       scripts/run_bench.sh <0=seq|1=omp> <0=id|1=degree> [graph ...]      (default graphs: data/*.txt)
-# Env: BIN (default bin/release/tc), REPS (default 5).
 # Per graph: 1 warm-up run (discarded) + REPS measured runs.
 set -euo pipefail
 
 BIN=${BIN:-bin/release/tc}
 REPS=${REPS:-5}
+OMP_PROC_BIND=${OMP_PROC_BIND:-close}
+OMP_PLACES=${OMP_PLACES:-core}
+OMP_SCHEDULE=${OMP_SCHEDULE:-"dynamic,64"}
+OMP_NUM_THREADS=${OMP_NUM_THREADS:-16}
 VARIANT=${1:?usage: $0 <0=seq|1=omp> <0=id|1=degree> [graph ...]}
 ORIENT=${2:?usage: $0 $1 <0=id|1=degree> [graph ...]}
-shift
+shift 2
 GRAPHS=("$@")
 [[ ${#GRAPHS[@]} -gt 0 ]] || GRAPHS=(data/*.txt)
 
