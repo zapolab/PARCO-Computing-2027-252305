@@ -1,4 +1,5 @@
 #include "loader.h"
+#include "utility.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -12,22 +13,6 @@ typedef struct
     size_t count;
     size_t capacity;
 } edge_list_t;
-
-/* malloc for `count` array elements */
-static void *alloc_array(size_t count, size_t elem_size)
-{
-    if (count > SIZE_MAX / elem_size)
-        return nullptr;
-    return malloc(count * elem_size);
-}
-
-/* Compare two `vertex_t` structures */
-static int cmp_vertex(const void *a, const void *b)
-{
-    const vertex_t x = *(const vertex_t *)a;
-    const vertex_t y = *(const vertex_t *)b;
-    return (x > y) - (x < y);
-}
 
 /* Find the index of `key` in the sorted array ids[0..n-1] */
 static vertex_t dense_id(const vertex_t *ids, size_t n, vertex_t key)
@@ -79,8 +64,8 @@ static char *read_file(const char *path, size_t *size_out)
     long size = -1;
     if (fseek(f, 0, SEEK_END) == 0)
         size = ftell(f);
-    if (size >= 0 && fseek(f, 0, SEEK_SET) == 0)
-        buf = malloc((size_t)size + 1);
+    if (size >= 0 && (uintmax_t)size < (uintmax_t)SIZE_MAX && fseek(f, 0, SEEK_SET) == 0)
+        buf = malloc_array((size_t)size + 1, sizeof *buf);
     if (buf == nullptr || fread(buf, 1, (size_t)size, f) != (size_t)size)
     {
         fprintf(stderr, "%s: cannot read file\n", path);
@@ -216,7 +201,9 @@ int load_graph(const char *path, csr_graph_t *out)
     }
 
     /* Parse sparse label nodes to dense [0, n-1] ids nodes */
-    ids = alloc_array(2 * m, sizeof *ids);
+    if (m > SIZE_MAX / 2)
+        goto oom;
+    ids = malloc_array(2 * m, sizeof *ids);
     if (ids == nullptr)
         goto oom;
 
@@ -236,7 +223,7 @@ int load_graph(const char *path, csr_graph_t *out)
     }
 
     /* CSR */
-    row_ptr = calloc(n + 1, sizeof *row_ptr);
+    row_ptr = calloc_array(n + 1, sizeof *row_ptr);
     if (row_ptr == nullptr)
         goto oom;
     for (size_t i = 0; i < m; i++)
@@ -252,8 +239,8 @@ int load_graph(const char *path, csr_graph_t *out)
         // Prefix sum
         row_ptr[v + 1] += row_ptr[v];
 
-    col_idx = alloc_array(row_ptr[n], sizeof *col_idx);
-    cursor = alloc_array(n, sizeof *cursor);
+    col_idx = malloc_array(row_ptr[n], sizeof *col_idx);
+    cursor = malloc_array(n, sizeof *cursor);
     if (col_idx == nullptr || cursor == nullptr)
         goto oom;
 
