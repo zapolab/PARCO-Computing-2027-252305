@@ -88,9 +88,10 @@ static bool parse_uint(const char **pp, const char *end, uint64_t *out)
     uint64_t x = 0;
     while (p < end && *p >= '0' && *p <= '9')
     {
-        x = x * 10 + (uint64_t)(*p - '0');
-        if (x > UINT32_MAX)
+        const uint64_t digit = (uint64_t)(*p - '0');
+        if (x > ((uint64_t)UINT32_MAX - digit) / 10)
             return false;
+        x = x * 10 + digit;
         p++;
     }
     *pp = p;
