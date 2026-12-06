@@ -1,0 +1,27 @@
+#!/bin/bash
+# Parallel TC.
+# Submit from the REPOSITORY ROOT:   qsub scripts/tc_omp.pbs
+# Check with:                        qstat -u $USER
+# Output:                            results/tc_omp.out
+
+#PBS -o ./results/tc_omp.out
+#PBS -j oe
+#PBS -q shortCPUQ
+#PBS -l walltime=0:10:00
+#PBS -l select=1:ncpus=16:mem=4gb
+
+module load GCC/13.2.0
+gcc --version | head -n1
+
+cd "$PBS_O_WORKDIR"
+echo "Running in: $(pwd) on node $(hostname)"
+
+make clean && make release || exit 1
+
+export OMP_PLACES=${OMP_PLACES:-cores}
+export OMP_PROC_BIND=${OMP_PROC_BIND:-close}
+export OMP_SCHEDULE=${OMP_SCHEDULE:-"dynamic,64"}
+
+for t in 1 2 4 8 16; do
+    OMP_NUM_THREADS=$t scripts/run_bench.sh 1 1
+done

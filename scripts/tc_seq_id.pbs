@@ -18,4 +18,4 @@ echo "Running in: $(pwd) on node $(hostname)"
 
 make clean && make release || exit 1
 
-bash scripts/run_bench.sh 0
+bash scripts/run_bench.sh 0 0

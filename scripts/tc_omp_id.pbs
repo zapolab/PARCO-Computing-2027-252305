@@ -23,5 +23,5 @@ export OMP_PROC_BIND=${OMP_PROC_BIND:-close}
 export OMP_SCHEDULE=${OMP_SCHEDULE:-"dynamic,64"}
 
 for t in 1 2 4 8 16; do
-    OMP_NUM_THREADS=$t scripts/run_bench.sh 1
+    OMP_NUM_THREADS=$t scripts/run_bench.sh 1 0
 done
