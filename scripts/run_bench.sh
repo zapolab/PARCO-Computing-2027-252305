@@ -21,7 +21,10 @@ GRAPHS=("$@")
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 printf "# date=%s host=%s commit=%s compiler=%s\n" \
     "$(date -Is)" "$(hostname)" "$commit" "$(gcc --version | head -n1)"
-printf "# cpu=%s\n" "$(lscpu | sed -n 's/^Model name: *//p')"
+printf "# hardware\n"
+LC_ALL=C lscpu | grep -E '^(CPU\(s\)|Model name|Thread\(s\) per core|Core\(s\) per socket|Socket\(s\)|L1d cache|L1i cache|L2 cache|L3 cache|NUMA node\(s\)):' | sed 's/^/# /'
+printf "# os-release\n"
+sed -n 's/^PRETTY_NAME=/# OS: /p' /etc/os-release
 
 for g in "${GRAPHS[@]}"; do
     # 1 warm-up run
