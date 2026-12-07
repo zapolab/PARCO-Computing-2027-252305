@@ -1,0 +1,27 @@
+#!/bin/bash
+# Parallel TC scheduling and affinity sweep (degree orientation, 16 threads).
+# Submit from the REPOSITORY ROOT:   qsub scripts/tc_omp_sched.pbs
+# Output:                            results/tc_omp_sched.out
+
+#PBS -o ./results/tc_omp_sched.out
+#PBS -j oe
+#PBS -q shortCPUQ
+#PBS -l walltime=0:10:00
+#PBS -l select=1:ncpus=16:mem=4gb
+
+module load GCC/13.2.0
+gcc --version | head -n1
+
+cd "$PBS_O_WORKDIR"
+echo "Running in: $(pwd) on node $(hostname)"
+
+make clean && make release || exit 1
+
+export OMP_PLACES=cores
+export OMP_PROC_BIND=close
+
+for sched in "static" "dynamic,1" "dynamic,256"; do
+    OMP_SCHEDULE="$sched" OMP_NUM_THREADS=16 scripts/run_bench.sh 1 1
+done
+
+OMP_PROC_BIND=spread OMP_SCHEDULE="dynamic,64" OMP_NUM_THREADS=16 scripts/run_bench.sh 1 1
