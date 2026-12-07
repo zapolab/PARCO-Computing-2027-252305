@@ -112,3 +112,7 @@ distclean: clean ## clean + profiling output
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 	    awk 'BEGIN{FS=":.*## "}{printf "  %-18s %s\n", $$1, $$2}'
+
+print-flags:
+	@printf '%s\n' 'CC=$(CC)' 'CPPFLAGS=$(CPPFLAGS)' 'CFLAGS=$(CFLAGS)'
+	@$(CC) --version | head -n1 | sed 's/^/compiler_version=/'
