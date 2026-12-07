@@ -46,7 +46,8 @@ OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close ./bin/release/tc 1 1 data
 
 Arguments are `<0=seq|1=omp> <0=id|1=degree> <edge_list.txt>`. The program prints
 one `key=value` line with `graph`, `variant`, `orient`, `n`, `nnz`, `threads`,
-`triangles`, `load_s`, `orient_s`, and `count_s`.
+`triangles`, the cleaned-graph degree statistics `d_avg`, `d_max`, and `d_99`
+(99th percentile, nearest-rank), and `load_s`, `orient_s`, and `count_s`.
 
 ## Test
 
@@ -103,4 +104,3 @@ data/         datasets
 results/      profiling data and PBS output
 .devcontainer/
 ```
-
