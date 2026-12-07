@@ -35,7 +35,7 @@ Optional: `make MARCH=-march=native` (do not copy such binaries to other machine
 
 ## Data
 
-Put graph files in `data/` as plain text.
+Put undirected graph files in `data/` as plain text.
 
 ## Run
 
@@ -44,10 +44,11 @@ Put graph files in `data/` as plain text.
 OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close ./bin/release/tc 1 1 data/ca-AstroPh.txt
 ```
 
-Arguments are `<0=seq|1=omp> <0=id|1=degree> <edge_list.txt>`. The program prints
-one `key=value` line with `graph`, `variant`, `orient`, `n`, `nnz`, `threads`,
-`triangles`, the cleaned-graph degree statistics `d_avg`, `d_max`, and `d_99`
-(99th percentile, nearest-rank), and `load_s`, `orient_s`, and `count_s`.
+Arguments are `<0=seq|1=omp> <0=id|1=degree> <edge_list.txt>`:
+
+* `variant=0` runs the sequential counter; `variant=1` runs the OpenMP counter.
+* `orient=0` orients each edge from the lower to the higher vertex ID.
+* `orient=1` orients each edge by degree.
 
 ## Test
 
@@ -79,7 +80,7 @@ qstat -u $USER
 
 Each job loads GCC 13.2.0 and rebuilds the release binary. The sequential jobs
 run one orientation; the OpenMP jobs sweep 1, 2, 4, 8, and 16 threads. All jobs
-benchmark every `data/*.txt` graph, with one warm-up and five measured runs per
+benchmark every `data/*.txt` graph, with one warm-up and ten measured runs per
 graph. OpenMP defaults to `OMP_PLACES=cores`, `OMP_PROC_BIND=close`, and
 `OMP_SCHEDULE=dynamic,64`.
 
@@ -92,6 +93,10 @@ variant and orientation (optional graph paths default to `data/*.txt`):
 OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close \
     scripts/run_bench.sh 1 1 data/ca-AstroPh.txt
 ```
+
+Set `REPS` to change the number of measured repetitions, for example
+`REPS=3 scripts/run_bench.sh 1 1 data/ca-AstroPh.txt`. The script also accepts
+`BIN` to select a different executable.
 
 ## Layout
 
