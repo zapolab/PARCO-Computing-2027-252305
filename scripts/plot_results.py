@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Parser and figure generator for PARCO Deliverable 1 (Triangle Counting).
-Reads all .out files produced by PBS jobs, computes median and 90th-percentile
-statistics, and generates 3 publication-ready PNG figures.
+Reads all .out files produced by PBS jobs, computes median statistics,
+prints per-figure provenance/metrics, and generates 3 publication-ready PNG figures.
 
 Usage:
     python3 scripts/plot_results.py --input-dir results --output-dir figures
@@ -113,7 +113,7 @@ def extract_dataset_info(records: list[dict]) -> dict:
 def aggregate_stats(records: list[dict]) -> dict:
     """
     Group measurements by (graph_name, variant, orient, sched_req, bind, threads)
-    and compute median execution times.
+    and compute median execution times along with source file provenance.
     """
     grouped = defaultdict(list)
     for r in records:
@@ -134,6 +134,7 @@ def aggregate_stats(records: list[dict]) -> dict:
         stats[key] = {
             "count_med": float(np.percentile(c_arr, 50)),
             "orient_med": float(np.percentile(o_arr, 50)),
+            "source_files": sorted({x["_source_file"] for x in rows}),
         }
     return stats
 
@@ -144,37 +145,57 @@ def sorted_graphs(dataset_info: dict) -> list[str]:
 
 
 def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target_p: int) -> None:
-    """Print plotted series values, excluding intermediate timing measurements."""
+    """Print per-figure provenance, compared configurations, metrics, and plotted values."""
     def fmt(value: float) -> str:
         return f"{value:.17g}"
 
-    print("\n[PLOT VALUES] Full-precision plotted values")
+    sep = "=" * 76
+    print("\n[PLOT VALUES] Full-precision plotted values and configuration provenance")
 
-    print("\nFigure 1a — strong scaling speedup")
+    # --- Figure 1 ---
+    fig1_seq = [v for (_, var, ori, _, _, _), v in stats.items() if var == 0 and ori == 1]
+    fig1_omp = [
+        (th, v) for (_, var, ori, sched, bind, th), v in stats.items()
+        if var == 1 and ori == 1 and sched == "dynamic,64" and bind == "close"
+    ]
+    fig1_files = sorted({f for v in fig1_seq for f in v["source_files"]} |
+                        {f for _, v in fig1_omp for f in v["source_files"]})
+    fig1_threads = sorted({th for th, _ in fig1_omp})
+
+    print(f"\n{sep}")
+    print("Figure 1 — Strong Scaling & Parallel Efficiency (fig1_strong_scaling.png)")
+    print(f"  Source files : {', '.join(fig1_files) if fig1_files else 'N/A'}")
+    print("  Baseline     : sequential (variant=0, orient=1)")
+    print(f"  Compared     : parallel (variant=1, orient=1, sched=dynamic,64, bind=close, threads={fig1_threads})")
+    print("  Metrics      : count_s -> Speedup S(p) = T_seq / T(p), Efficiency E(p) = S(p) / p")
+    print(sep)
+
+    print("Panel (a) — strong scaling speedup")
     for g in graphs:
         seq_entries = [v for (gn, var, ori, _, _, _), v in stats.items()
                        if gn == g and var == 0 and ori == 1]
         if not seq_entries:
             continue
         t_seq = seq_entries[0]["count_med"]
-        for (gn, var, ori, sched, bind, th), v in stats.items():
+        for (gn, var, ori, sched, bind, th), v in sorted(stats.items(), key=lambda item: item[0][5]):
             if gn != g or var != 1 or ori != 1 or sched != "dynamic,64" or bind != "close":
                 continue
             speedup = t_seq / v["count_med"]
             print(f"  graph={g} threads={th} speedup={fmt(speedup)}")
 
-    print("\nFigure 1b — parallel efficiency")
+    print("Panel (b) — parallel efficiency")
     for g in graphs:
         seq_entries = [v for (gn, var, ori, _, _, _), v in stats.items()
                        if gn == g and var == 0 and ori == 1]
         if not seq_entries:
             continue
         t_seq = seq_entries[0]["count_med"]
-        for (gn, var, ori, sched, bind, th), v in stats.items():
+        for (gn, var, ori, sched, bind, th), v in sorted(stats.items(), key=lambda item: item[0][5]):
             if gn != g or var != 1 or ori != 1 or sched != "dynamic,64" or bind != "close":
                 continue
             print(f"  graph={g} threads={th} efficiency={fmt(t_seq / v['count_med'] / th)}")
 
+    # --- Figure 2 ---
     graphs_by_skew = sorted(graphs, key=lambda g: dataset_info[g]["skew"])
     configs = [
         ("static", "close", "static (close)"),
@@ -188,8 +209,22 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
         if any(var == 1 and ori == 1 and th == target_p and sc == sched and bd == bind
                for (_, var, ori, sc, bd, th) in stats)
     ]
+    fig2_files = sorted({
+        f
+        for g in graphs_by_skew
+        for sched, bind, _ in available_configs
+        for f in stats.get((g, 1, 1, sched, bind, target_p), {}).get("source_files", [])
+    })
 
-    print(f"\nFigure 2 — scheduling and mapping speedup (threads={target_p})")
+    print(f"\n{sep}")
+    print(f"Figure 2 — Scheduling & Mapping (fig2_scheduling_mapping.png, threads={target_p})")
+    print(f"  Source files : {', '.join(fig2_files) if fig2_files else 'N/A'}")
+    print(f"  Fixed params : variant=1, orient=1, threads={target_p}")
+    print("  Baseline     : static (close)")
+    print(f"  Compared     : {', '.join(lbl for _, _, lbl in available_configs)}")
+    print("  Metric       : count_s -> Speedup vs. static (T_static / T_cfg)")
+    print(sep)
+
     for g in graphs_by_skew:
         base = stats.get((g, 1, 1, "static", "close", target_p))
         for sched, bind, label in available_configs:
@@ -198,7 +233,23 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
                 speedup = base["count_med"] / curr["count_med"]
                 print(f"  graph={g} config=\"{label}\" speedup={fmt(speedup)}")
 
-    print(f"\nFigure 3a — counting-kernel speedup (threads={target_p})")
+    # --- Figure 3 ---
+    fig3_files = sorted({
+        f
+        for g in graphs
+        for ori in (0, 1)
+        for f in stats.get((g, 1, ori, "dynamic,64", "close", target_p), {}).get("source_files", [])
+    })
+
+    print(f"\n{sep}")
+    print(f"Figure 3 — Ablation: ID vs. Degree Ordering (fig3_ablation_ordering.png, threads={target_p})")
+    print(f"  Source files : {', '.join(fig3_files) if fig3_files else 'N/A'}")
+    print(f"  Fixed params : variant=1, sched=dynamic,64, bind=close, threads={target_p}")
+    print("  Compared     : orient=0 (ID ordering) vs. orient=1 (degree ordering)")
+    print("  Metrics      : (a) count_s -> T_count,ID / T_count,deg; (b) orient_s + count_s (normalized to ID total)")
+    print(sep)
+
+    print("Panel (a) — counting-kernel speedup")
     for g in graphs:
         id_ent = stats.get((g, 1, 0, "dynamic,64", "close", target_p))
         deg_ent = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
@@ -208,7 +259,7 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
         speedup = id_ent["count_med"] / deg_ent["count_med"]
         print(f"  graph={g} speedup={fmt(speedup)}")
 
-    print("Figure 3b — normalized time components")
+    print("Panel (b) — normalized time components")
     for g in graphs:
         id_ent = stats.get((g, 1, 0, "dynamic,64", "close", target_p))
         deg_ent = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
@@ -299,7 +350,6 @@ def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
 
 def plot_fig2_scheduling_mapping(stats: dict, dataset_info: dict, graphs: list[str], target_p: int, out_dir: str):
     """Figure 2: Scheduling and thread-affinity comparison at target_p (speedup over static, close)."""
-    # Sort graphs by increasing degree skew (d_max / d_avg) to highlight load-imbalance effects
     graphs_by_skew = sorted(graphs, key=lambda g: dataset_info[g]["skew"])
 
     configs = [
@@ -444,7 +494,8 @@ def main():
     plot_fig1_strong_scaling(stats, graphs, args.output_dir)
     plot_fig2_scheduling_mapping(stats, dataset_info, graphs, target_p, args.output_dir)
     plot_fig3_ablation_ordering(stats, graphs, target_p, args.output_dir)
-    print(f"[OK] Figures saved to '{args.output_dir}/' (.png).")
+    print(f"\n[OK] Figures saved to '{args.output_dir}/' (.png).")
+
 
 if __name__ == "__main__":
     main()
