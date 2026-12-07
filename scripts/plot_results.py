@@ -113,7 +113,7 @@ def extract_dataset_info(records: list[dict]) -> dict:
 def aggregate_stats(records: list[dict]) -> dict:
     """
     Group measurements by (graph_name, variant, orient, sched_req, bind, threads)
-    and compute median and 90th-percentile execution times.
+    and compute median execution times.
     """
     grouped = defaultdict(list)
     for r in records:
@@ -133,7 +133,6 @@ def aggregate_stats(records: list[dict]) -> dict:
         o_arr = np.array([x["orient_s"] for x in rows], dtype=float)
         stats[key] = {
             "count_med": float(np.percentile(c_arr, 50)),
-            "count_p90": float(np.percentile(c_arr, 90)),
             "orient_med": float(np.percentile(o_arr, 50)),
         }
     return stats
@@ -162,11 +161,7 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
             if gn != g or var != 1 or ori != 1 or sched != "dynamic,64" or bind != "close":
                 continue
             speedup = t_seq / v["count_med"]
-            lower = t_seq / v["count_p90"]
-            print(
-                f"  graph={g} threads={th} speedup={fmt(speedup)} "
-                f"lower_errorbar_bound={fmt(lower)}"
-            )
+            print(f"  graph={g} threads={th} speedup={fmt(speedup)}")
 
     print("\nFigure 1b — parallel efficiency")
     for g in graphs:
@@ -201,11 +196,7 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
             curr = stats.get((g, 1, 1, sched, bind, target_p))
             if base and curr and curr["count_med"] > 0:
                 speedup = base["count_med"] / curr["count_med"]
-                lower = base["count_med"] / curr["count_p90"]
-                print(
-                    f"  graph={g} config=\"{label}\" speedup={fmt(speedup)} "
-                    f"lower_errorbar_bound={fmt(lower)}"
-                )
+                print(f"  graph={g} config=\"{label}\" speedup={fmt(speedup)}")
 
     print(f"\nFigure 3a — counting-kernel speedup (threads={target_p})")
     for g in graphs:
@@ -215,11 +206,7 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
             continue
 
         speedup = id_ent["count_med"] / deg_ent["count_med"]
-        lower = id_ent["count_med"] / deg_ent["count_p90"]
-        print(
-            f"  graph={g} speedup={fmt(speedup)} "
-            f"lower_errorbar_bound={fmt(lower)}"
-        )
+        print(f"  graph={g} speedup={fmt(speedup)}")
 
     print("Figure 3b — normalized time components")
     for g in graphs:
@@ -263,21 +250,16 @@ def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
 
         ps = sorted(omp_points.keys())
         all_ps.update(ps)
-        sp_med = [t_seq / omp_points[p]["count_med"] for p in ps]
-        # 90th-percentile runtime corresponds to the lower bound on speedup
-        sp_p90 = [t_seq / omp_points[p]["count_p90"] for p in ps]
-        yerr_low = [max(0.0, m - low) for m, low in zip(sp_med, sp_p90)]
-        yerr_high = [0.0] * len(ps)
+        speedups = [t_seq / omp_points[p]["count_med"] for p in ps]
+        efficiencies = [speedup / p for speedup, p in zip(speedups, ps)]
 
-        eff_med = [s / p for s, p in zip(sp_med, ps)]
-
-        ax_sp.errorbar(
-            ps, sp_med, yerr=[yerr_low, yerr_high],
+        ax_sp.plot(
+            ps, speedups,
             label=g, marker=markers[idx % len(markers)],
-            color=colors[idx % len(colors)], linewidth=1.3, markersize=4.2, capsize=2
+            color=colors[idx % len(colors)], linewidth=1.3, markersize=4.2
         )
         ax_ef.plot(
-            ps, eff_med,
+            ps, efficiencies,
             label=g, marker=markers[idx % len(markers)],
             color=colors[idx % len(colors)], linewidth=1.3, markersize=4.2
         )
@@ -333,23 +315,18 @@ def plot_fig2_scheduling_mapping(stats: dict, dataset_info: dict, graphs: list[s
 
     for c_idx, (sched, bind, lbl) in enumerate(available_configs):
         vals = []
-        errs = []
         for g in graphs_by_skew:
             base = stats.get((g, 1, 1, "static", "close", target_p))
             curr = stats.get((g, 1, 1, sched, bind, target_p))
             if base and curr and curr["count_med"] > 0:
                 sp = base["count_med"] / curr["count_med"]
-                sp_low = base["count_med"] / curr["count_p90"]
                 vals.append(sp)
-                errs.append(max(0.0, sp - sp_low))
             else:
                 vals.append(0.0)
-                errs.append(0.0)
 
         offset = (c_idx - (len(available_configs) - 1) / 2.0) * width
         ax.bar(
             x + offset, vals, width=width * 0.92,
-            yerr=[errs, [0.0] * len(vals)], capsize=1.8,
             label=lbl, color=colors[c_idx % len(colors)], edgecolor="black", linewidth=0.4
         )
 
@@ -379,7 +356,6 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
     x = np.arange(len(graphs))
 
     kernel_sp = []
-    kernel_err = []
     norm_id_orient, norm_id_count = [], []
     norm_deg_orient, norm_deg_count = [], []
 
@@ -388,7 +364,6 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
         deg_ent = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
         if not id_ent or not deg_ent:
             kernel_sp.append(0.0)
-            kernel_err.append(0.0)
             norm_id_orient.append(0.0)
             norm_id_count.append(0.0)
             norm_deg_orient.append(0.0)
@@ -396,9 +371,7 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
             continue
 
         sp = id_ent["count_med"] / deg_ent["count_med"]
-        sp_low = id_ent["count_med"] / deg_ent["count_p90"]
         kernel_sp.append(sp)
-        kernel_err.append(max(0.0, sp - sp_low))
 
         id_tot = id_ent["orient_med"] + id_ent["count_med"]
         norm_id_orient.append(id_ent["orient_med"] / id_tot)
@@ -409,7 +382,6 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
     # Panel (a): counting kernel only
     ax_k.bar(
         x, kernel_sp, width=0.52,
-        yerr=[kernel_err, [0.0] * len(x)], capsize=2.5,
         color="#2ca02c", edgecolor="black", linewidth=0.5
     )
     ax_k.axhline(1.0, color="k", linestyle="--", linewidth=0.9, label="Break-even (1.0x)")
