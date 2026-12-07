@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Parser and figure/table generator for PARCO Deliverable 1 (Triangle Counting).
+Parser and figure generator for PARCO Deliverable 1 (Triangle Counting).
 Reads all .out files produced by PBS jobs, computes median and 90th-percentile
-statistics, and generates 3 publication-ready figures plus LaTeX tables.
+statistics, and generates 3 publication-ready PNG figures.
 
 Usage:
     python3 scripts/plot_results.py --input-dir results --output-dir figures
@@ -35,7 +35,7 @@ plt.rcParams.update({
     "savefig.pad_inches": 0.04,
 })
 
-INT_KEYS = {"threads_req", "rep", "variant", "orient", "n", "nnz", "threads", "triangles", "d_max", "d_99"}
+INT_KEYS = {"threads_req", "rep", "variant", "orient", "nnz", "threads", "d_max"}
 FLOAT_KEYS = {"d_avg", "load_s", "orient_s", "count_s"}
 
 GRAPH_LABELS = {
@@ -88,7 +88,6 @@ def parse_out_files(input_dir: str, skip_rep1: bool = False) -> list[dict]:
                     continue
 
                 rec["graph_name"] = clean_graph_name(rec["graph"])
-                rec["total_compute_s"] = rec.get("orient_s", 0.0) + rec["count_s"]
                 records.append(rec)
 
     if not records:
@@ -107,16 +106,7 @@ def extract_dataset_info(records: list[dict]) -> dict:
             continue
         m_undir = r["nnz"] // 2
         skew = r["d_max"] / r["d_avg"] if r["d_avg"] > 0 else 0.0
-        dataset_info[gname] = {
-            "n": r["n"],
-            "m": m_undir,
-            "nnz": r["nnz"],
-            "d_avg": r["d_avg"],
-            "d_max": r["d_max"],
-            "d_99": r["d_99"],
-            "skew": skew,
-            "triangles": r["triangles"],
-        }
+        dataset_info[gname] = {"m": m_undir, "skew": skew}
     return dataset_info
 
 
@@ -141,15 +131,10 @@ def aggregate_stats(records: list[dict]) -> dict:
     for key, rows in grouped.items():
         c_arr = np.array([x["count_s"] for x in rows], dtype=float)
         o_arr = np.array([x["orient_s"] for x in rows], dtype=float)
-        t_arr = np.array([x["total_compute_s"] for x in rows], dtype=float)
         stats[key] = {
-            "n_reps": len(rows),
             "count_med": float(np.percentile(c_arr, 50)),
             "count_p90": float(np.percentile(c_arr, 90)),
             "orient_med": float(np.percentile(o_arr, 50)),
-            "orient_p90": float(np.percentile(o_arr, 90)),
-            "total_med": float(np.percentile(t_arr, 50)),
-            "total_p90": float(np.percentile(t_arr, 90)),
         }
     return stats
 
@@ -364,57 +349,8 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
     plt.close(fig)
 
 
-def print_latex_tables(dataset_info: dict, stats: dict, graphs: list[str], target_p: int):
-    print("\n" + "=" * 72)
-    print("TABLE 1 (LaTeX) — Dataset Statistics")
-    print("=" * 72)
-    print(r"\begin{table}[t]")
-    print(r"\centering\small")
-    print(r"\caption{Properties of the evaluated undirected graphs after deduplication and self-loop removal.}")
-    print(r"\label{tab:datasets}")
-    print(r"\begin{tabular}{lrrrrrr}")
-    print(r"\hline")
-    print(r"Graph & $|V|$ & $|E|$ & $d_{\mathrm{avg}}$ & $d_{\max}$ & $d_{99}$ & $T(G)$ \\")
-    print(r"\hline")
-    for g in graphs:
-        d = dataset_info[g]
-        print(f"{g} & {d['n']:,} & {d['m']:,} & {d['d_avg']:.2f} & {d['d_max']:,} & {d['d_99']:,} & {d['triangles']:,} \\\\")
-    print(r"\hline")
-    print(r"\end{tabular}")
-    print(r"\end{table}")
-
-    print("\n" + "=" * 72)
-    print(f"TABLE 2 (LaTeX) — Main Results (Degree Ordering, dynamic,64, close, p={target_p})")
-    print("=" * 72)
-    print(r"\begin{table}[t]")
-    print(r"\centering\small")
-    print(rf"\caption{{Median and 90th-percentile execution times (ms), speedup $S({target_p})$, and efficiency $E({target_p})$.}}")
-    print(r"\label{tab:results}")
-    print(r"\begin{tabular}{lrrrrrr}")
-    print(r"\hline")
-    print(rf"Graph & $T_{{\mathrm{{seq}}}}$ & $T_{{\mathrm{{omp}}}}({target_p})$ & $P_{{90}}({target_p})$ & $T_{{\mathrm{{orient}}}}$ & $S({target_p})$ & $E({target_p})$ \\")
-    print(r"\hline")
-    for g in graphs:
-        seq = stats.get((g, 0, 1, "seq", "none", 1))
-        if not seq:
-            cands = [v for (gn, var, ori, _, _, _), v in stats.items() if gn == g and var == 0 and ori == 1]
-            seq = cands[0] if cands else None
-        omp = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
-        if seq and omp:
-            sp = seq["count_med"] / omp["count_med"]
-            eff = 100.0 * sp / float(target_p)
-            print(
-                f"{g} & {seq['count_med']*1e3:.2f} & {omp['count_med']*1e3:.2f} & "
-                f"{omp['count_p90']*1e3:.2f} & {omp['orient_med']*1e3:.2f} & "
-                f"{sp:.2f}$\\times$ & {eff:.1f}\\% \\\\"
-            )
-    print(r"\hline")
-    print(r"\end{tabular}")
-    print(r"\end{table}\n")
-
-
 def main():
-    parser = argparse.ArgumentParser(description="Generate figures and LaTeX tables from PBS benchmark logs.")
+    parser = argparse.ArgumentParser(description="Generate figures from PBS benchmark logs.")
     parser.add_argument("--input-dir", default="results", help="Directory containing .out log files")
     parser.add_argument("--output-dir", default="figures", help="Directory where figures will be saved")
     parser.add_argument("--skip-rep1", action="store_true", help="Discard rep=1 if used as a warm-up run")
@@ -433,9 +369,6 @@ def main():
     plot_fig2_scheduling_mapping(stats, dataset_info, graphs, target_p, args.output_dir)
     plot_fig3_ablation_ordering(stats, graphs, target_p, args.output_dir)
     print(f"[OK] Figures saved to '{args.output_dir}/' (.png).")
-
-    print_latex_tables(dataset_info, stats, graphs, target_p)
-
 
 if __name__ == "__main__":
     main()
