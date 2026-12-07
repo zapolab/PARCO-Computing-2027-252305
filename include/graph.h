@@ -15,6 +15,16 @@ typedef struct
     vertex_t *col_idx;
 } csr_graph_t;
 
+typedef struct
+{
+    double average;
+    edge_t maximum;
+    edge_t percentile_99;
+} degree_stats_t;
+
+/* Calculates degree statistical metrics (average degree, maximum degree, 99th percentile degree) */
+[[nodiscard]] int graph_degree_stats(const csr_graph_t *g, degree_stats_t *stats);
+
 /* Builds the oriented graph of a symmetric CSR graph by id: edge `u -> v` is kept only if `u < v` */
 [[nodiscard]] int graph_orient_by_id(const csr_graph_t *g, csr_graph_t *out);
 

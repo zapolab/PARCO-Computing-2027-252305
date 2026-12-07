@@ -7,6 +7,7 @@
 #include "loader.h"
 #include "tc_omp.h"
 #include "tc_seq.h"
+#include "utility.h"
 
 int main(int argc, char *argv[])
 {
@@ -30,6 +31,14 @@ int main(int argc, char *argv[])
     }
     double t_load = omp_get_wtime() - t0;
 
+    degree_stats_t degree_stats;
+    if (graph_degree_stats(&g, &degree_stats) != 0)
+    {
+        fprintf(stderr, "error: out of memory while computing degree statistics\n");
+        graph_free(&g);
+        return EXIT_FAILURE;
+    }
+
     /* Orient graph: by id (u -> v, u < v) or by degree (towards the higher-degree endpoint) */
     csr_graph_t dag = {};
     t0 = omp_get_wtime();
@@ -48,9 +57,11 @@ int main(int argc, char *argv[])
 
     /* Result and exit */
     printf("graph=%s variant=%d orient=%d n=%" PRIu32 " nnz=%" PRIu64 " threads=%d triangles=%" PRIu64
+           " d_avg=%.6f d_max=%" PRIu64 " d_99=%" PRIu64
            " load_s=%.6f orient_s=%.6f count_s=%.6f\n",
            path, parallel, by_degree, g.n, g.nnz, parallel ? omp_get_max_threads() : 1,
-           triangles, t_load, t_orient, t_count);
+           triangles, degree_stats.average, degree_stats.maximum, degree_stats.percentile_99,
+           t_load, t_orient, t_count);
 
     graph_free(&dag);
     graph_free(&g);
