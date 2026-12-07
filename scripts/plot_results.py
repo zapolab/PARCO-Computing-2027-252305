@@ -223,8 +223,7 @@ def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
     handles, labels = ax_sp.get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.07), ncol=6, frameon=False)
     fig.tight_layout()
-    for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(out_dir, f"fig1_strong_scaling.{ext}"))
+    fig.savefig(os.path.join(out_dir, "fig1_strong_scaling.png"))
     plt.close(fig)
 
 
@@ -289,8 +288,7 @@ def plot_fig2_scheduling_mapping(stats: dict, dataset_info: dict, graphs: list[s
         ncol=len(labels), frameon=False
     )
     fig.tight_layout()
-    for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(out_dir, f"fig2_scheduling_mapping.{ext}"))
+    fig.savefig(os.path.join(out_dir, "fig2_scheduling_mapping.png"))
     plt.close(fig)
 
 
@@ -362,8 +360,7 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
     )
 
     fig.tight_layout()
-    for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(out_dir, f"fig3_ablation_ordering.{ext}"))
+    fig.savefig(os.path.join(out_dir, "fig3_ablation_ordering.png"))
     plt.close(fig)
 
 
@@ -435,7 +432,7 @@ def main():
     plot_fig1_strong_scaling(stats, graphs, args.output_dir)
     plot_fig2_scheduling_mapping(stats, dataset_info, graphs, target_p, args.output_dir)
     plot_fig3_ablation_ordering(stats, graphs, target_p, args.output_dir)
-    print(f"[OK] Figures saved to '{args.output_dir}/' (.pdf and .png).")
+    print(f"[OK] Figures saved to '{args.output_dir}/' (.png).")
 
     print_latex_tables(dataset_info, stats, graphs, target_p)
 
