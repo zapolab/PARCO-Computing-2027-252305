@@ -230,6 +230,8 @@ def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
     colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"]
 
     all_ps = set()
+    all_speedups = []
+    all_efficiencies = []
     for idx, g in enumerate(graphs):
         # Sequential baseline with degree ordering (variant=0, orient=1)
         seq_entries = [v for (gn, var, ori, _, _, _), v in stats.items()
@@ -252,6 +254,8 @@ def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
         all_ps.update(ps)
         speedups = [t_seq / omp_points[p]["count_med"] for p in ps]
         efficiencies = [speedup / p for speedup, p in zip(speedups, ps)]
+        all_speedups.extend(speedups)
+        all_efficiencies.extend(efficiencies)
 
         ax_sp.plot(
             ps, speedups,
@@ -270,14 +274,21 @@ def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
     ax_sp.set_xlabel("Threads ($p$)")
     ax_sp.set_ylabel("Speedup $S(p) = T_{\\mathrm{seq}} / T(p)$")
     ax_sp.set_xticks(ideal_p)
-    ax_sp.set_ylim(bottom=0)
+    if all_speedups:
+        y_min, y_max = min(all_speedups), max(all_speedups)
+        y_margin = max((y_max - y_min) * 0.08, abs(y_max) * 0.02, 0.02)
+        ax_sp.set_ylim(max(0.0, y_min - y_margin), y_max + y_margin)
 
     ax_ef.axhline(1.0, color="k", linestyle="--", linewidth=1.0, label="Ideal (1.0)")
     ax_ef.set_title("(b) Parallel Efficiency")
     ax_ef.set_xlabel("Threads ($p$)")
     ax_ef.set_ylabel("Efficiency $E(p) = S(p) / p$")
     ax_ef.set_xticks(ideal_p)
-    ax_ef.set_ylim(0, 1.15)
+    if all_efficiencies:
+        y_min = min(min(all_efficiencies), 1.0)
+        y_max = max(max(all_efficiencies), 1.0)
+        y_margin = max((y_max - y_min) * 0.08, abs(y_max) * 0.02, 0.02)
+        ax_ef.set_ylim(max(0.0, y_min - y_margin), y_max + y_margin)
 
     handles, labels = ax_sp.get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.07), ncol=6, frameon=False)
