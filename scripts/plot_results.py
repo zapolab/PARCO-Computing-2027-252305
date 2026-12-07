@@ -144,6 +144,98 @@ def sorted_graphs(dataset_info: dict) -> list[str]:
     return sorted(dataset_info.keys(), key=lambda g: dataset_info[g]["m"])
 
 
+def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target_p: int) -> None:
+    """Print plotted series values, excluding intermediate timing measurements."""
+    def fmt(value: float) -> str:
+        return f"{value:.17g}"
+
+    print("\n[PLOT VALUES] Full-precision plotted values")
+
+    print("\nFigure 1a — strong scaling speedup")
+    for g in graphs:
+        seq_entries = [v for (gn, var, ori, _, _, _), v in stats.items()
+                       if gn == g and var == 0 and ori == 1]
+        if not seq_entries:
+            continue
+        t_seq = seq_entries[0]["count_med"]
+        for (gn, var, ori, sched, bind, th), v in stats.items():
+            if gn != g or var != 1 or ori != 1 or sched != "dynamic,64" or bind != "close":
+                continue
+            speedup = t_seq / v["count_med"]
+            lower = t_seq / v["count_p90"]
+            print(
+                f"  graph={g} threads={th} speedup={fmt(speedup)} "
+                f"lower_errorbar_bound={fmt(lower)}"
+            )
+
+    print("\nFigure 1b — parallel efficiency")
+    for g in graphs:
+        seq_entries = [v for (gn, var, ori, _, _, _), v in stats.items()
+                       if gn == g and var == 0 and ori == 1]
+        if not seq_entries:
+            continue
+        t_seq = seq_entries[0]["count_med"]
+        for (gn, var, ori, sched, bind, th), v in stats.items():
+            if gn != g or var != 1 or ori != 1 or sched != "dynamic,64" or bind != "close":
+                continue
+            print(f"  graph={g} threads={th} efficiency={fmt(t_seq / v['count_med'] / th)}")
+
+    graphs_by_skew = sorted(graphs, key=lambda g: dataset_info[g]["skew"])
+    configs = [
+        ("static", "close", "static (close)"),
+        ("dynamic,1", "close", "dyn,1 (close)"),
+        ("dynamic,64", "close", "dyn,64 (close)"),
+        ("dynamic,256", "close", "dyn,256 (close)"),
+        ("dynamic,64", "spread", "dyn,64 (spread)"),
+    ]
+    available_configs = [
+        (sched, bind, label) for sched, bind, label in configs
+        if any(var == 1 and ori == 1 and th == target_p and sc == sched and bd == bind
+               for (_, var, ori, sc, bd, th) in stats)
+    ]
+
+    print(f"\nFigure 2 — scheduling and mapping speedup (threads={target_p})")
+    for g in graphs_by_skew:
+        base = stats.get((g, 1, 1, "static", "close", target_p))
+        for sched, bind, label in available_configs:
+            curr = stats.get((g, 1, 1, sched, bind, target_p))
+            if base and curr and curr["count_med"] > 0:
+                speedup = base["count_med"] / curr["count_med"]
+                lower = base["count_med"] / curr["count_p90"]
+                print(
+                    f"  graph={g} config=\"{label}\" speedup={fmt(speedup)} "
+                    f"lower_errorbar_bound={fmt(lower)}"
+                )
+
+    print(f"\nFigure 3a — counting-kernel speedup (threads={target_p})")
+    for g in graphs:
+        id_ent = stats.get((g, 1, 0, "dynamic,64", "close", target_p))
+        deg_ent = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
+        if not id_ent or not deg_ent:
+            continue
+
+        speedup = id_ent["count_med"] / deg_ent["count_med"]
+        lower = id_ent["count_med"] / deg_ent["count_p90"]
+        print(
+            f"  graph={g} speedup={fmt(speedup)} "
+            f"lower_errorbar_bound={fmt(lower)}"
+        )
+
+    print("Figure 3b — normalized time components")
+    for g in graphs:
+        id_ent = stats.get((g, 1, 0, "dynamic,64", "close", target_p))
+        deg_ent = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
+        if not id_ent or not deg_ent:
+            continue
+        id_total = id_ent["orient_med"] + id_ent["count_med"]
+        print(
+            f"  graph={g} id_orient={fmt(id_ent['orient_med'] / id_total)} "
+            f"id_count={fmt(id_ent['count_med'] / id_total)} "
+            f"deg_orient={fmt(deg_ent['orient_med'] / id_total)} "
+            f"deg_count={fmt(deg_ent['count_med'] / id_total)}"
+        )
+
+
 def plot_fig1_strong_scaling(stats: dict, graphs: list[str], out_dir: str):
     """Figure 1: Strong scaling S(p) and parallel efficiency E(p) (orient=1, dynamic,64, close)."""
     fig, (ax_sp, ax_ef) = plt.subplots(1, 2, figsize=(7.2, 2.75))
@@ -365,6 +457,7 @@ def main():
     omp_threads = [th for (_, var, _, _, _, th) in stats.keys() if var == 1]
     target_p = max(omp_threads) if omp_threads else 16
 
+    print_plot_values(stats, dataset_info, graphs, target_p)
     plot_fig1_strong_scaling(stats, graphs, args.output_dir)
     plot_fig2_scheduling_mapping(stats, dataset_info, graphs, target_p, args.output_dir)
     plot_fig3_ablation_ordering(stats, graphs, target_p, args.output_dir)
