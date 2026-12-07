@@ -7,7 +7,6 @@
 #include "loader.h"
 #include "tc_omp.h"
 #include "tc_seq.h"
-#include "utility.h"
 
 int main(int argc, char *argv[])
 {
