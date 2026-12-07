@@ -5,7 +5,7 @@
 set -euo pipefail
 
 BIN=${BIN:-bin/release/tc}
-REPS=${REPS:-5}
+REPS=${REPS:-10}
 OMP_PROC_BIND=${OMP_PROC_BIND:-close}
 OMP_PLACES=${OMP_PLACES:-core}
 OMP_SCHEDULE=${OMP_SCHEDULE:-"dynamic,64"}
@@ -29,9 +29,9 @@ for g in "${GRAPHS[@]}"; do
     
     # REPS measured runs
     for ((r = 1; r <= REPS; r++)); do
-        printf "bind=%s places=%s sched_req=%s threads_req=%s rep=%s " \
+        result=$("$BIN" "$VARIANT" "$ORIENT" "$g")
+        printf "bind=%s places=%s sched_req=%s threads_req=%s rep=%s %s\n" \
             "${OMP_PROC_BIND:--}" "${OMP_PLACES:--}" \
-            "${OMP_SCHEDULE:--}" "${OMP_NUM_THREADS:--}" "$r"
-        "$BIN" "$VARIANT" "$ORIENT" "$g"
+            "${OMP_SCHEDULE:--}" "${OMP_NUM_THREADS:--}" "$r" "$result"
     done
 done
