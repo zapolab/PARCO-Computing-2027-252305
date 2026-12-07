@@ -83,12 +83,6 @@ test: release ## Check triangle counts on the tiny graphs in tests/graphs
 perf-stat: release | $(PROF_DIR) ## perf stat: HW counters (VARIANT=0|1, GRAPH=..., THREADS=...)
 	OMP_NUM_THREADS=$(THREADS) perf stat -r $(PERF_REPS) -e $(PERF_EVENTS) $(BIN) $(VARIANT) $(ORIENT) $(GRAPH)
 
-perf-record: release | $(PROF_DIR) ## perf record -g -> results/profiling/perf.data
-	OMP_NUM_THREADS=$(THREADS) perf record -g -o $(PROF_DIR)/perf.data $(BIN) $(VARIANT) $(ORIENT) $(GRAPH)
-
-perf-report: ## Browse results/profiling/perf.data
-	perf report -i $(PROF_DIR)/perf.data
-
 memcheck: debug ## valgrind memcheck on a tiny graph, both variants (MEMCHECK_GRAPH=...)
 	for v in 0 1; do \
 		OMP_NUM_THREADS=1 valgrind --leak-check=full --show-leak-kinds=all --error-exitcode=1 \
