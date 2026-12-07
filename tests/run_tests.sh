@@ -17,4 +17,14 @@ while read -r name expected; do
       done
     done
 done < tests/expected.txt
+
+stats_out=$("$BIN" 0 0 tests/graphs/small.txt 2>&1)
+got_stats=$(sed -n 's/.*d_avg=\([^ ]*\) d_max=\([0-9][0-9]*\) d_99=\([0-9][0-9]*\).*/\1 \2 \3/p' <<<"$stats_out")
+if [[ "$got_stats" == "2.666667 4 4" ]]; then
+    echo "PASS  small degree statistics ($got_stats)"
+else
+    echo "FAIL  small degree statistics (expected 2.666667 4 4, got ${got_stats:-none})"
+    fail=1
+fi
+
 exit $fail
