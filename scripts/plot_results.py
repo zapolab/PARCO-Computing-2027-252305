@@ -283,7 +283,11 @@ def plot_fig2_scheduling_mapping(stats: dict, dataset_info: dict, graphs: list[s
     ax.set_xticklabels(xlabels)
     ax.set_ylabel("Speedup vs. static ($T_{\\mathrm{static}} / T_{\\mathrm{cfg}}$)")
     ax.set_title(f"Impact of OpenMP Scheduling & Thread Affinity ($p={target_p}$, Degree Ordering)")
-    ax.legend(loc="upper left", ncol=3, frameon=True, framealpha=0.9)
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(
+        handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.07),
+        ncol=len(labels), frameon=False
+    )
     fig.tight_layout()
     for ext in ("pdf", "png"):
         fig.savefig(os.path.join(out_dir, f"fig2_scheduling_mapping.{ext}"))
@@ -351,7 +355,11 @@ def plot_fig3_ablation_ordering(stats: dict, graphs: list[str], target_p: int, o
     ax_tot.set_xticklabels(graphs, rotation=18, ha="right")
     ax_tot.set_ylabel("Normalized Time (vs. ID Total)")
     ax_tot.set_title(f"(b) Preprocessing + Counting ($p={target_p}$)")
-    ax_tot.legend(loc="upper right", ncol=2, frameon=True, framealpha=0.9)
+    handles, labels = ax_tot.get_legend_handles_labels()
+    fig.legend(
+        handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.07),
+        ncol=len(labels), frameon=False
+    )
 
     fig.tight_layout()
     for ext in ("pdf", "png"):
