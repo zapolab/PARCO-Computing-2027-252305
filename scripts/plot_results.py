@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Parser and figure generator for PARCO Deliverable 1 (Triangle Counting).
-Reads all .out files produced by PBS jobs, computes median statistics,
-prints per-figure provenance/metrics, and generates 3 publication-ready PNG figures.
+Reads all .out files produced by PBS jobs, computes median and 90th-percentile
+statistics, prints per-figure provenance/metrics, and generates 3 publication-ready PNG figures.
 
 Usage:
     python3 scripts/plot_results.py --input-dir results --output-dir figures
@@ -113,7 +113,7 @@ def extract_dataset_info(records: list[dict]) -> dict:
 def aggregate_stats(records: list[dict]) -> dict:
     """
     Group measurements by (graph_name, variant, orient, sched_req, bind, threads)
-    and compute median execution times along with source file provenance.
+    and compute median and 90th-percentile execution times along with source file provenance.
     """
     grouped = defaultdict(list)
     for r in records:
@@ -132,8 +132,11 @@ def aggregate_stats(records: list[dict]) -> dict:
         c_arr = np.array([x["count_s"] for x in rows], dtype=float)
         o_arr = np.array([x["orient_s"] for x in rows], dtype=float)
         stats[key] = {
+            "n_reps": len(rows),
             "count_med": float(np.percentile(c_arr, 50)),
+            "count_p90": float(np.percentile(c_arr, 90)),
             "orient_med": float(np.percentile(o_arr, 50)),
+            "orient_p90": float(np.percentile(o_arr, 90)),
             "source_files": sorted({x["_source_file"] for x in rows}),
         }
     return stats
@@ -271,6 +274,42 @@ def print_plot_values(stats: dict, dataset_info: dict, graphs: list[str], target
             f"id_count={fmt(id_ent['count_med'] / id_total)} "
             f"deg_orient={fmt(deg_ent['orient_med'] / id_total)} "
             f"deg_count={fmt(deg_ent['count_med'] / id_total)}"
+        )
+
+    # --- Table II Summary (Median & P90 in ms) ---
+    print(f"\n{sep}")
+    print(f"Table II — Summary Metrics (Degree Ordering, dynamic,64, close, threads={target_p})")
+    print(sep)
+    for g in graphs:
+        seq_entries = [v for (gn, var, ori, _, _, _), v in stats.items()
+                       if gn == g and var == 0 and ori == 1]
+        omp = stats.get((g, 1, 1, "dynamic,64", "close", target_p))
+        if not seq_entries or not omp:
+            continue
+        seq = seq_entries[0]
+        sp = seq["count_med"] / omp["count_med"]
+        eff_pct = 100.0 * sp / float(target_p)
+        print(
+            f"  graph={g} "
+            f"T_seq_ms={seq['count_med']*1e3:.3f} (p90={seq['count_p90']*1e3:.3f}) "
+            f"T_omp_ms={omp['count_med']*1e3:.3f} p90_ms={omp['count_p90']*1e3:.3f} "
+            f"T_orient_ms={omp['orient_med']*1e3:.3f} (p90={omp['orient_p90']*1e3:.3f}) "
+            f"S={sp:.2f}x E={eff_pct:.1f}%"
+        )
+
+    # --- Full Configuration Breakdown (Median & P90 in ms) ---
+    print(f"\n{sep}")
+    print("All Configurations — Median and 90th Percentile (ms)")
+    print(sep)
+    graph_rank = {g: i for i, g in enumerate(graphs)}
+    for (gn, var, ori, sched, bind, th), v in sorted(
+        stats.items(),
+        key=lambda item: (graph_rank.get(item[0][0], 99), item[0][1], item[0][2], item[0][3], item[0][4], item[0][5]),
+    ):
+        print(
+            f"  graph={gn} variant={var} orient={ori} sched={sched} bind={bind} threads={th} "
+            f"reps={v['n_reps']} count_med_ms={v['count_med']*1e3:.3f} count_p90_ms={v['count_p90']*1e3:.3f} "
+            f"orient_med_ms={v['orient_med']*1e3:.3f} orient_p90_ms={v['orient_p90']*1e3:.3f}"
         )
 
 
