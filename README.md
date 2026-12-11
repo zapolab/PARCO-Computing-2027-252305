@@ -76,11 +76,10 @@ measured runs per graph. The scheduling job compares `static`, `dynamic,1`,
 `OMP_PLACES=cores`, `OMP_PROC_BIND=close`, and `OMP_SCHEDULE=dynamic,64`.
 
 PBS output is written to `results/tc_seq_id.out`, `results/tc_seq_degree.out`,
-`results/tc_omp_id.out`, `results/tc_omp_degree.out`, or
-`results/tc_omp_sched.out`. The benchmark script prints run metadata and
-samples there; it does not create timestamped result directories. To run it
-locally, build first and pass the variant and orientation (optional graph paths
-default to `data/*.txt`):
+`results/tc_omp_id.out`, `results/tc_omp_degree.out`, `results/tc_omp_sched.out`,
+or `results/tc_all.out`. The benchmark script prints run metadata and
+samples there. To run it locally, build first, then pass the variant and 
+orientation (optional graph paths default to `data/*.txt`):
 
 ```bash
 OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close \
